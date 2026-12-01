@@ -1,0 +1,26 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+*.iml
+
+# Environment & Secrets
+.env
+.env.local
+.env.*.local
+*.keystore
+*.jks
+key.properties
+mobile/android/key.properties
+google-services.json
+GoogleService-Info.plist
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

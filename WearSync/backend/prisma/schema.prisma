@@ -1,0 +1,483 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum ConsentType {
+  TERMS
+  PRIVACY
+  HEALTH_DATA
+  AI_PROCESSING
+  BLUETOOTH
+}
+
+enum ThemePreference {
+  SYSTEM
+  LIGHT
+  DARK
+}
+
+enum DistanceUnit {
+  KM
+  MI
+}
+
+enum DeviceProtocol {
+  BLE
+  HEALTH_CONNECT
+  HEALTHKIT
+  SDK
+  DEMO
+}
+
+enum DeviceStatus {
+  CONNECTED
+  CONNECTING
+  DISCONNECTED
+  PAIRING
+  SYNCHRONIZING
+  FAILED
+  UNSUPPORTED
+}
+
+enum DeviceConnectionEventType {
+  PAIRED
+  CONNECTED
+  DISCONNECTED
+  RECONNECTED
+  FAILED
+}
+
+enum DataSource {
+  BLE_GATT
+  HEALTH_CONNECT
+  HEALTHKIT
+  MANUFACTURER_SDK
+  MANUAL
+  DEMO
+}
+
+enum SyncStatus {
+  STARTED
+  SUCCESS
+  PARTIAL
+  FAILED
+}
+
+enum HeartRateContext {
+  RESTING
+  ACTIVE
+  RECOVERY
+  UNSPECIFIED
+}
+
+enum GoalType {
+  STEPS
+  ACTIVE_MINUTES
+  DISTANCE_METERS
+  SLEEP_MINUTES
+}
+
+enum GoalPeriod {
+  DAILY
+  WEEKLY
+}
+
+enum NotificationCategory {
+  GOAL_PROGRESS
+  GOAL_COMPLETED
+  DEVICE_SYNC
+  DEVICE_CONNECTION
+  WEEKLY_SUMMARY
+  REMINDER
+}
+
+enum InsightPeriodType {
+  DAILY
+  WEEKLY
+  TREND
+}
+
+enum AiMessageRole {
+  USER
+  ASSISTANT
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Char(36)
+  email           String    @unique @db.VarChar(255)
+  passwordHash    String    @map("password_hash") @db.VarChar(255)
+  isEmailVerified Boolean   @default(false) @map("is_email_verified")
+  role            UserRole  @default(USER)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt       DateTime? @map("deleted_at") @db.DateTime(3)
+
+  profile               UserProfile?
+  userSetting           UserSetting?
+  notificationSetting   NotificationSetting?
+  refreshTokens         RefreshToken[]
+  privacyConsents       PrivacyConsent[]
+  devices               Device[]
+  deviceConnections     DeviceConnection[]
+  deviceSyncLogs        DeviceSyncLog[]
+  activityRecords       ActivityRecord[]
+  dailyActivitySummary  DailyActivitySummary[]
+  heartRateRecords      HeartRateRecord[]
+  sleepRecords          SleepRecord[]
+  workoutRecords        WorkoutRecord[]
+  activityGoals         ActivityGoal[]
+  notifications         Notification[]
+  aiInsightRecords      AiInsightRecord[]
+  aiConversations       AiConversation[]
+  aiMessages            AiMessage[]
+
+  @@index([deletedAt])
+  @@map("users")
+}
+
+model UserProfile {
+  id          String    @id @default(uuid()) @db.Char(36)
+  userId      String    @unique @map("user_id") @db.Char(36)
+  fullName    String    @map("full_name") @db.VarChar(120)
+  avatarUrl   String?   @map("avatar_url") @db.VarChar(512)
+  dateOfBirth DateTime? @map("date_of_birth") @db.Date
+  heightCm    Decimal?  @map("height_cm") @db.Decimal(5, 2)
+  weightKg    Decimal?  @map("weight_kg") @db.Decimal(5, 2)
+  timezone    String    @default("UTC") @db.VarChar(64)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_profiles")
+}
+
+model RefreshToken {
+  id         String    @id @default(uuid()) @db.Char(36)
+  userId     String    @map("user_id") @db.Char(36)
+  tokenHash  String    @unique @map("token_hash") @db.VarChar(255)
+  deviceInfo String?   @map("device_info") @db.VarChar(255)
+  expiresAt  DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt  DateTime? @map("revoked_at") @db.DateTime(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+model PrivacyConsent {
+  id            String      @id @default(uuid()) @db.Char(36)
+  userId        String      @map("user_id") @db.Char(36)
+  consentType   ConsentType @map("consent_type")
+  granted       Boolean
+  policyVersion String      @map("policy_version") @db.VarChar(32)
+  grantedAt     DateTime    @default(now()) @map("granted_at") @db.DateTime(3)
+  revokedAt     DateTime?   @map("revoked_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, consentType])
+  @@map("privacy_consents")
+}
+
+model UserSetting {
+  id              String          @id @default(uuid()) @db.Char(36)
+  userId          String          @unique @map("user_id") @db.Char(36)
+  themeMode       ThemePreference @default(SYSTEM) @map("theme_mode")
+  locale          String          @default("en") @db.VarChar(16)
+  distanceUnit    DistanceUnit    @default(KM) @map("distance_unit")
+  autoSyncEnabled Boolean         @default(true) @map("auto_sync_enabled")
+  updatedAt       DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("user_settings")
+}
+
+model Device {
+  id                 String         @id @default(uuid()) @db.Char(36)
+  userId             String         @map("user_id") @db.Char(36)
+  name               String         @db.VarChar(120)
+  manufacturer       String         @db.VarChar(120)
+  model              String         @db.VarChar(120)
+  hardwareIdentifier String         @map("hardware_identifier") @db.VarChar(128)
+  protocol           DeviceProtocol
+  status             DeviceStatus   @default(DISCONNECTED)
+  batteryLevel       Int?           @map("battery_level") @db.UnsignedTinyInt
+  firmwareVersion    String?        @map("firmware_version") @db.VarChar(64)
+  lastSyncedAt       DateTime?      @map("last_synced_at") @db.DateTime(3)
+  createdAt          DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime       @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt          DateTime?      @map("deleted_at") @db.DateTime(3)
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  connections       DeviceConnection[]
+  syncLogs          DeviceSyncLog[]
+  activityRecords   ActivityRecord[]
+  heartRateRecords  HeartRateRecord[]
+  sleepRecords      SleepRecord[]
+  workoutRecords    WorkoutRecord[]
+
+  @@index([userId, status])
+  @@unique([userId, hardwareIdentifier])
+  @@map("devices")
+}
+
+model DeviceConnection {
+  id           String                    @id @default(uuid()) @db.Char(36)
+  deviceId     String                    @map("device_id") @db.Char(36)
+  userId       String                    @map("user_id") @db.Char(36)
+  eventType    DeviceConnectionEventType @map("event_type")
+  errorCode    String?                   @map("error_code") @db.VarChar(64)
+  errorMessage String?                   @map("error_message") @db.VarChar(255)
+  occurredAt   DateTime                  @default(now()) @map("occurred_at") @db.DateTime(3)
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, occurredAt])
+  @@index([userId, occurredAt])
+  @@map("device_connections")
+}
+
+model DeviceSyncLog {
+  id            String     @id @default(uuid()) @db.Char(36)
+  deviceId      String     @map("device_id") @db.Char(36)
+  userId        String     @map("user_id") @db.Char(36)
+  dataSource    DataSource @map("data_source")
+  status        SyncStatus
+  recordsSynced Int        @default(0) @map("records_synced") @db.UnsignedInt
+  errorDetail   String?    @map("error_detail") @db.Text
+  startedAt     DateTime   @default(now()) @map("started_at") @db.DateTime(3)
+  completedAt   DateTime?  @map("completed_at") @db.DateTime(3)
+
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([deviceId, startedAt])
+  @@index([userId, startedAt])
+  @@map("device_sync_logs")
+}
+
+model ActivityRecord {
+  id               String     @id @default(uuid()) @db.Char(36)
+  userId           String     @map("user_id") @db.Char(36)
+  deviceId         String?    @map("device_id") @db.Char(36)
+  externalRecordId String?    @map("external_record_id") @db.VarChar(191)
+  dataSource       DataSource @map("data_source")
+  steps            Int        @default(0) @db.UnsignedInt
+  distanceMeters   Decimal    @default(0) @map("distance_meters") @db.Decimal(10, 2)
+  activeMinutes    Int        @default(0) @map("active_minutes") @db.UnsignedInt
+  caloriesKcal     Decimal?   @map("calories_kcal") @db.Decimal(8, 2)
+  recordedStartAt  DateTime   @map("recorded_start_at") @db.DateTime(3)
+  recordedEndAt    DateTime   @map("recorded_end_at") @db.DateTime(3)
+  isDemo           Boolean    @default(false) @map("is_demo")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt        DateTime?  @map("deleted_at") @db.DateTime(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device Device? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, dataSource, externalRecordId])
+  @@index([userId, recordedStartAt])
+  @@map("activity_records")
+}
+
+model DailyActivitySummary {
+  id                  String   @id @default(uuid()) @db.Char(36)
+  userId              String   @map("user_id") @db.Char(36)
+  summaryDate         DateTime @map("summary_date") @db.Date
+  totalSteps          Int      @default(0) @map("total_steps") @db.UnsignedInt
+  totalDistanceMeters Decimal  @default(0) @map("total_distance_meters") @db.Decimal(10, 2)
+  totalActiveMinutes  Int      @default(0) @map("total_active_minutes") @db.UnsignedInt
+  totalCaloriesKcal   Decimal? @map("total_calories_kcal") @db.Decimal(8, 2)
+  primarySource       String   @map("primary_source") @db.VarChar(32)
+  lastAggregatedAt    DateTime @default(now()) @map("last_aggregated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, summaryDate])
+  @@map("daily_activity_summaries")
+}
+
+model HeartRateRecord {
+  id                 String           @id @default(uuid()) @db.Char(36)
+  userId             String           @map("user_id") @db.Char(36)
+  deviceId           String?          @map("device_id") @db.Char(36)
+  externalRecordId   String?          @map("external_record_id") @db.VarChar(191)
+  bpm                Int              @db.UnsignedSmallInt
+  measurementContext HeartRateContext @default(UNSPECIFIED) @map("measurement_context")
+  dataSource         DataSource       @map("data_source")
+  isDemo             Boolean          @default(false) @map("is_demo")
+  measuredAt         DateTime         @map("measured_at") @db.DateTime(3)
+  createdAt          DateTime         @default(now()) @map("created_at") @db.DateTime(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device Device? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, dataSource, externalRecordId])
+  @@index([userId, measuredAt])
+  @@map("heart_rate_records")
+}
+
+model SleepRecord {
+  id               String     @id @default(uuid()) @db.Char(36)
+  userId           String     @map("user_id") @db.Char(36)
+  deviceId         String?    @map("device_id") @db.Char(36)
+  externalRecordId String?    @map("external_record_id") @db.VarChar(191)
+  sleepStartAt     DateTime   @map("sleep_start_at") @db.DateTime(3)
+  sleepEndAt       DateTime   @map("sleep_end_at") @db.DateTime(3)
+  durationMinutes  Int        @map("duration_minutes") @db.UnsignedInt
+  deepMinutes      Int?       @map("deep_minutes") @db.UnsignedInt
+  lightMinutes     Int?       @map("light_minutes") @db.UnsignedInt
+  remMinutes       Int?       @map("rem_minutes") @db.UnsignedInt
+  awakeMinutes     Int?       @map("awake_minutes") @db.UnsignedInt
+  dataSource       DataSource @map("data_source")
+  isDemo           Boolean    @default(false) @map("is_demo")
+  createdAt        DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device Device? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, dataSource, externalRecordId])
+  @@index([userId, sleepStartAt])
+  @@map("sleep_records")
+}
+
+model WorkoutRecord {
+  id               String     @id @default(uuid()) @db.Char(36)
+  userId           String     @map("user_id") @db.Char(36)
+  deviceId         String?    @map("device_id") @db.Char(36)
+  externalRecordId String?    @map("external_record_id") @db.VarChar(191)
+  workoutType      String     @map("workout_type") @db.VarChar(64)
+  durationMinutes  Int        @map("duration_minutes") @db.UnsignedInt
+  distanceMeters   Decimal?   @map("distance_meters") @db.Decimal(10, 2)
+  caloriesKcal     Decimal?   @map("calories_kcal") @db.Decimal(8, 2)
+  avgHeartRate     Int?       @map("avg_heart_rate") @db.UnsignedSmallInt
+  dataSource       DataSource @map("data_source")
+  isDemo           Boolean    @default(false) @map("is_demo")
+  startedAt        DateTime   @map("started_at") @db.DateTime(3)
+  endedAt          DateTime   @map("ended_at") @db.DateTime(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  device Device? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@unique([userId, dataSource, externalRecordId])
+  @@index([userId, startedAt])
+  @@map("workout_records")
+}
+
+model ActivityGoal {
+  id          String     @id @default(uuid()) @db.Char(36)
+  userId      String     @map("user_id") @db.Char(36)
+  goalType    GoalType   @map("goal_type")
+  targetValue Int        @map("target_value") @db.UnsignedInt
+  period      GoalPeriod
+  isActive    Boolean    @default(true) @map("is_active")
+  startsAt    DateTime   @map("starts_at") @db.Date
+  endsAt      DateTime?  @map("ends_at") @db.Date
+  createdAt   DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt   DateTime?  @map("deleted_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive])
+  @@map("activity_goals")
+}
+
+model Notification {
+  id           String               @id @default(uuid()) @db.Char(36)
+  userId       String               @map("user_id") @db.Char(36)
+  category     NotificationCategory
+  title        String               @db.VarChar(160)
+  body         String               @db.Text
+  isRead       Boolean              @default(false) @map("is_read")
+  scheduledFor DateTime?            @map("scheduled_for") @db.DateTime(3)
+  sentAt       DateTime?            @map("sent_at") @db.DateTime(3)
+  createdAt    DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@map("notifications")
+}
+
+model NotificationSetting {
+  id                    String   @id @default(uuid()) @db.Char(36)
+  userId                String   @unique @map("user_id") @db.Char(36)
+  dailyRemindersEnabled Boolean  @default(true) @map("daily_reminders_enabled")
+  dailyReminderTime     String   @default("19:00") @map("daily_reminder_time") @db.Char(5)
+  goalAlertsEnabled     Boolean  @default(true) @map("goal_alerts_enabled")
+  syncAlertsEnabled     Boolean  @default(true) @map("sync_alerts_enabled")
+  weeklySummaryEnabled  Boolean  @default(true) @map("weekly_summary_enabled")
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_settings")
+}
+
+model AiInsightRecord {
+  id             String            @id @default(uuid()) @db.Char(36)
+  userId         String            @map("user_id") @db.Char(36)
+  periodType     InsightPeriodType @map("period_type")
+  periodStart    DateTime          @map("period_start") @db.Date
+  periodEnd      DateTime          @map("period_end") @db.Date
+  summaryText    String            @map("summary_text") @db.Text
+  highlightsJson Json              @map("highlights_json")
+  disclaimerText String            @map("disclaimer_text") @db.VarChar(512)
+  modelName      String            @map("model_name") @db.VarChar(64)
+  generatedAt    DateTime          @default(now()) @map("generated_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, periodStart])
+  @@map("ai_insight_records")
+}
+
+model AiConversation {
+  id        String    @id @default(uuid()) @db.Char(36)
+  userId    String    @map("user_id") @db.Char(36)
+  title     String    @db.VarChar(160)
+  createdAt DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+  deletedAt DateTime? @map("deleted_at") @db.DateTime(3)
+
+  user     User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AiMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id             String        @id @default(uuid()) @db.Char(36)
+  conversationId String        @map("conversation_id") @db.Char(36)
+  userId         String        @map("user_id") @db.Char(36)
+  role           AiMessageRole
+  content        String        @db.Text
+  isFallback     Boolean       @default(false) @map("is_fallback")
+  createdAt      DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+
+  conversation AiConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+  @@index([userId])
+  @@map("ai_messages")
+}

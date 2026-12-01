@@ -1,0 +1,6 @@
+{
+  "name": "WearSync",
+  "description": "WearSync – Smart Wearable Companion App Phase 1 Architecture, 19-Table MySQL Schema & Material 3 Design System Blueprint",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,8 @@
+# Android Release Signing Template
+# Copy to key.properties in WearSync/mobile/android/ and supply real keystore values.
+# Never commit key.properties or *.jks files to version control.
+
+storePassword=change_me_store_password
+keyPassword=change_me_key_password
+keyAlias=wearsync-release
+storeFile=../keystore/wearsync-release.jks
